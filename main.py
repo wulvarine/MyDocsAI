@@ -13,6 +13,12 @@ configuration. The StaticFiles mount is registered last, after the
 explicit API routes - Starlette matches explicit routes first, so /query,
 /reindex, /health always take priority over the static-file catch-all.
 
+/upload: lets the frontend add real documents to docs/ instead of only
+being able to query whatever was manually copied there. Auto-reindexes
+after saving the file, so an uploaded document is immediately askable -
+the tradeoff is a full reindex pass per upload rather than batching
+several uploads before reindexing once.
+
 Route handlers use plain `def`, not `async def`. Ollama calls (via
 `requests`) are blocking; FastAPI runs sync route handlers in a thread
 pool automatically, so a blocking call inside one doesn't stall the
@@ -26,11 +32,11 @@ design, running on localhost only.
 
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from build_index import SAMPLES_DIR, build_index
+from build_index import DOCS_DIR, SUPPORTED_SUFFIXES, build_index
 from rag import answer_question
 from summarize import run_task
 
@@ -68,6 +74,12 @@ class SummarizeResponse(BaseModel):
     chunks_processed: int
 
 
+class UploadResponse(BaseModel):
+    filename: str
+    status: str
+    total_chunks: int
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -102,12 +114,29 @@ def summarize(request: SummarizeRequest):
     # filename is user input crossing a real boundary (it becomes a filesystem
     # path) - worth validating here, unlike most of this codebase's internal
     # calls where the caller already guarantees valid state.
-    path = SAMPLES_DIR / request.filename
+    path = DOCS_DIR / request.filename
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"No such document: {request.filename}")
 
     result = run_task(path, request.instruction)
     return SummarizeResponse(**result)
+
+
+@app.post("/upload", response_model=UploadResponse)
+def upload(file: UploadFile = File(...)):
+    # Path(...).name strips any directory components a malicious or
+    # malformed filename might carry, so this can never write outside
+    # DOCS_DIR regardless of what the client sends as the filename.
+    filename = Path(file.filename).name
+    suffix = Path(filename).suffix.lower()
+    if suffix not in SUPPORTED_SUFFIXES:
+        raise HTTPException(status_code=400, detail=f"Unsupported file type: {suffix}")
+
+    dest = DOCS_DIR / filename
+    dest.write_bytes(file.file.read())
+
+    total_chunks = build_index()
+    return UploadResponse(filename=filename, status="ok", total_chunks=total_chunks)
 
 
 STATIC_DIR = Path(__file__).parent / "static"

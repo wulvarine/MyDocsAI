@@ -1,10 +1,10 @@
 """
 Milestone 3: full ingestion pipeline.
 
-For every document in sample_docs/: parse -> chunk -> embed -> store in
-Chroma. This is what "indexing your documents" means concretely - after
-this runs once, the vector store on disk is the thing later milestones
-query against, not the original files directly.
+For every document in docs/: parse -> chunk -> embed -> store in Chroma.
+This is what "indexing your documents" means concretely - after this
+runs once, the vector store on disk is the thing later milestones query
+against, not the original files directly.
 """
 
 from pathlib import Path
@@ -14,13 +14,13 @@ from embedder import embed_text
 from parsers import parse_document
 from vectorstore import get_collection
 
-SAMPLES_DIR = Path(__file__).parent / "sample_docs"
+DOCS_DIR = Path(__file__).parent / "docs"
 SUPPORTED_SUFFIXES = {".txt", ".md", ".html", ".pdf", ".docx"}
 
 
 def build_index():
     collection = get_collection()
-    files = sorted(p for p in SAMPLES_DIR.iterdir() if p.suffix.lower() in SUPPORTED_SUFFIXES)
+    files = sorted(p for p in DOCS_DIR.iterdir() if p.suffix.lower() in SUPPORTED_SUFFIXES)
 
     total_chunks = 0
     for path in files:

@@ -8,11 +8,11 @@ from pathlib import Path
 
 from parsers import parse_document
 
-SAMPLES_DIR = Path(__file__).parent / "sample_docs"
+DOCS_DIR = Path(__file__).parent / "docs"
 
 if __name__ == "__main__":
     for filename in ["sample.txt", "sample.md", "sample.html", "sample.docx", "sample.pdf"]:
-        path = SAMPLES_DIR / filename
+        path = DOCS_DIR / filename
         parsed = parse_document(path)
         print(f"\n{'=' * 60}\n{filename}  (format={parsed.format}, {len(parsed.blocks)} block(s))\n{'=' * 60}")
         for block in parsed.blocks:

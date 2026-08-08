@@ -9,6 +9,20 @@ env/
 chroma_db/
 data/
 
+# docs/ holds real uploaded documents once the /upload feature is used -
+# repo is public, so new content here must not be swept into a commit by
+# accident. The original demo fixtures already committed stay tracked
+# (gitignore only affects untracked files); anything uploaded after this
+# point stays local-only unless explicitly force-added.
+docs/*
+!docs/sample.txt
+!docs/sample.md
+!docs/sample.html
+!docs/sample.docx
+!docs/sample.pdf
+!docs/long_events.md
+!docs/make_samples.py
+
 # Env / secrets
 .env
 
