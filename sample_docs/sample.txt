@@ -1,0 +1,2 @@
+This is a plain text file with no structure at all.
+It exists to prove the .txt parser reads a file straight through as one block.

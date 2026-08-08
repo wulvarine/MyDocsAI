@@ -40,3 +40,15 @@ Set up a project-local Python venv (`.venv`, isolates this project's packages) a
 Ran it successfully — confirmed the full local loop (Python -> Ollama server -> Qwen2.5 7B inference on CPU -> response back) works end to end, no cloud calls, no API keys.
 
 Key concept locked in for the rest of the project: the model only ever sees whatever text is placed in its prompt/context window. It doesn't "read files" - later milestones work by retrieving relevant document chunks and pasting them into the prompt before it reaches the model. This script is the bare version of that same request mechanism, with no retrieval step yet.
+
+## 2026-08-08 — Milestone 2 complete: mixed-format document parsing
+
+Built `parsers.py`: one parser per format (`.txt`, `.md`, `.html`, `.pdf`, `.docx`), all converging on the same output shape — `ParsedDocument` holding a list of `TextBlock`s, each with `text` and a `locator` (page number for PDF, heading text for Markdown/HTML/Word, empty for plain text which has no substructure).
+
+**Design decision:** parsing doesn't just extract one text blob per file. It preserves *where in the document* each piece of text came from. Reason: feature #2 in scope is source citations "which doc/**section**" — without locators, a citation could only ever point at "somewhere in this file." Splitting on headings/pages also sets up milestone 3 (chunking) to work section-by-section instead of blindly slicing one giant string.
+
+Libraries: `pypdf` (PDF text extraction, page-by-page), `python-docx` (Word paragraphs + heading styles), `beautifulsoup4` (HTML, strips `script`/`style`/`nav`/`footer` before extracting text). Markdown and plain text need no external library — markdown headings are split with a simple regex, keeping the heading text as the locator.
+
+**Scope note:** only PDFs with real embedded text work — no OCR (matches "explicitly out of scope for v1").
+
+Verified with `milestone2_test_parsers.py` against one hand-built sample per format (`sample_docs/`, `.docx`/`.pdf` samples generated via `sample_docs/make_samples.py` since those are binary formats) — all five parsed into correct blocks with correct locators.
