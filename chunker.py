@@ -9,6 +9,12 @@ idea that falls on a boundary isn't lost from both sides.
 
 Chunking never merges across blocks - a chunk always belongs to exactly
 one locator (page/heading), so citations stay precise.
+
+split_text() is also reused directly by summarize.py's map-reduce path
+(milestone 7), with a much larger max_chars - the splitting mechanism
+(cut at whitespace near a size limit) is generic; the right chunk *size*
+depends on the purpose (small for embedding precision here, large for
+minimizing LLM calls there).
 """
 
 from dataclasses import dataclass
@@ -28,7 +34,7 @@ class Chunk:
     locator: str
 
 
-def _split_text(text: str, max_chars: int = MAX_CHARS, overlap_chars: int = OVERLAP_CHARS) -> list[str]:
+def split_text(text: str, max_chars: int = MAX_CHARS, overlap_chars: int = OVERLAP_CHARS) -> list[str]:
     text = text.strip()
     if len(text) <= max_chars:
         return [text] if text else []
@@ -54,7 +60,7 @@ def _split_text(text: str, max_chars: int = MAX_CHARS, overlap_chars: int = OVER
 def chunk_document(doc: ParsedDocument) -> list[Chunk]:
     chunks = []
     for block_index, block in enumerate(doc.blocks):
-        pieces = _split_text(block.text)
+        pieces = split_text(block.text)
         for piece_index, piece in enumerate(pieces):
             chunk_id = f"{doc.source_path}::block{block_index}::chunk{piece_index}"
             chunks.append(

@@ -26,12 +26,13 @@ design, running on localhost only.
 
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from build_index import build_index
+from build_index import SAMPLES_DIR, build_index
 from rag import answer_question
+from summarize import run_task
 
 app = FastAPI(title="MyDocsAI")
 
@@ -54,6 +55,17 @@ class QueryResponse(BaseModel):
 class ReindexResponse(BaseModel):
     status: str
     total_chunks: int
+
+
+class SummarizeRequest(BaseModel):
+    filename: str
+    instruction: str
+
+
+class SummarizeResponse(BaseModel):
+    result: str
+    mode: str
+    chunks_processed: int
 
 
 @app.get("/health")
@@ -83,6 +95,19 @@ def query(request: QueryRequest):
 def reindex():
     total_chunks = build_index()
     return ReindexResponse(status="ok", total_chunks=total_chunks)
+
+
+@app.post("/summarize", response_model=SummarizeResponse)
+def summarize(request: SummarizeRequest):
+    # filename is user input crossing a real boundary (it becomes a filesystem
+    # path) - worth validating here, unlike most of this codebase's internal
+    # calls where the caller already guarantees valid state.
+    path = SAMPLES_DIR / request.filename
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"No such document: {request.filename}")
+
+    result = run_task(path, request.instruction)
+    return SummarizeResponse(**result)
 
 
 STATIC_DIR = Path(__file__).parent / "static"
