@@ -52,3 +52,14 @@ Libraries: `pypdf` (PDF text extraction, page-by-page), `python-docx` (Word para
 **Scope note:** only PDFs with real embedded text work — no OCR (matches "explicitly out of scope for v1").
 
 Verified with `milestone2_test_parsers.py` against one hand-built sample per format (`sample_docs/`, `.docx`/`.pdf` samples generated via `sample_docs/make_samples.py` since those are binary formats) — all five parsed into correct blocks with correct locators.
+
+## 2026-08-08 — Milestone 3 complete: chunking + embeddings + Chroma storage
+
+Three new pieces, chained by `build_index.py`:
+- `chunker.py` — splits each parsed block further into ~800-char chunks (~100-char overlap), snapping cuts to whitespace. Never merges across blocks, so every chunk keeps its locator. Overlap exists so an idea landing on a chunk boundary isn't lost from both sides.
+- `embedder.py` — calls Ollama's `/api/embeddings` with `nomic-embed-text` to turn chunk text into a 768-dim vector. Same request mechanism as `milestone1_hello_llm.py`'s generation call, different endpoint/model.
+- `vectorstore.py` — Chroma `PersistentClient`, storing to local `chroma_db/` (gitignored - it's a regenerable build artifact, not source). We compute embeddings ourselves via `embedder.py` rather than using Chroma's own default embedding function, so there's exactly one embedding model in play across the project.
+
+**Why Chroma over alternatives:** FAISS is similarity search only (no persistence/metadata layer, you'd hand-roll it); Pinecone is a managed cloud service (conflicts with local/offline/no-cost); Weaviate/Qdrant/Milvus need a separate server process (Docker) - real overkill for a laptop project; pgvector needs a Postgres server most personal projects don't already have. Chroma runs embedded in-process with zero extra infra, which matches this project's shape.
+
+**Verified with `milestone3_test_retrieval.py`:** indexed the 5 sample docs (13 chunks total via `build_index.py`), then queried with "How much time off do staff receive each year?" - a paraphrase sharing zero exact words with the source text ("Employees get 15 days of paid leave per year"). Top 2 results were exactly that chunk (from both the .docx and .html versions), correctly outranking the unrelated "Remote Work" chunk. Confirms retrieval works on meaning, not keyword overlap - the mechanism the rest of the app depends on.
