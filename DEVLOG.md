@@ -73,3 +73,18 @@ Two new pieces:
 **Design note:** K=4 and the "say I don't know" instruction are both just prompt-engineering / a tunable default, not a hard technical safeguard - the model could still ignore the rule. A stricter mechanism (e.g. refusing to call the LLM at all when retrieved chunks aren't similar enough to the question) is deliberately deferred to milestone 8, not built here, to keep this milestone scoped to the core retrieve-augment-generate mechanism.
 
 **Verified with `rag.py`** (question: "How much time off do staff receive each year, and is remote work allowed?" - a question spanning two separate facts). Retrieval correctly pulled all 4 relevant chunks (Vacation Policy + Remote Work, from both the .docx and .html copies). Qwen2.5 synthesized a combined answer, citing sources in the exact instructed format, without introducing anything outside the retrieved text. First real proof the whole pipeline (parse -> chunk -> embed -> store -> retrieve -> prompt -> generate) works end to end.
+
+## 2026-08-08 — Milestone 5 complete: FastAPI backend
+
+`main.py` wraps the existing pipeline behind three HTTP endpoints - no new capability added, just an HTTP seam so a future frontend (or curl/Postman) can call it instead of running Python scripts directly:
+- `GET /health` - liveness check.
+- `POST /query` - `{question, top_k}` -> `{answer, sources}`. `sources` is structured (deduped `{source, locator}` pairs from the retrieved chunks), separate from the inline citations already in the answer text, so a frontend can render "Sources:" as real UI instead of parsing prose.
+- `POST /reindex` - wraps `build_index()`, returns the new total chunk count. `build_index()` was changed to `return collection.count()` (previously print-only) so the endpoint has something to report.
+
+**Design note - why FastAPI:** plain type hints give automatic request validation and a free interactive docs page (`/docs`, OpenAPI schema) with zero extra code, unlike Flask (hand-rolled validation) or Django REST Framework (ORM-centric, heavier than this project needs - no relational DB here).
+
+**Design note - sync route handlers, not async:** all three routes use plain `def`, not `async def`. Ollama calls via `requests` are blocking; an `async def` handler calling a blocking function directly would stall FastAPI's whole event loop while waiting on Ollama. FastAPI runs sync handlers in a thread pool automatically, sidestepping the problem with no extra code. Doesn't matter for a single-user local app in practice (no concurrent traffic to stall), but it's the correct pattern rather than a lucky accident.
+
+No auth / no multi-user handling - intentional, this is a localhost-only single-user tool.
+
+**Verified:** ran `uvicorn main:app`, hit all three endpoints with `curl`. `/health` -> `{"status":"ok"}`. `/query` with "How much time off do staff receive each year?" -> correct answer + correct structured sources. `/reindex` -> `{"status":"ok","total_chunks":13}`. Confirmed `/openapi.json` is served (auto-generated docs working).

@@ -42,6 +42,7 @@ def build_index():
 
     print(f"\nDone. {total_chunks} chunks indexed across {len(files)} file(s).")
     print(f"Collection now has {collection.count()} total chunks.")
+    return collection.count()
 
 
 if __name__ == "__main__":

@@ -34,7 +34,10 @@ def build_context_block(chunks: list[RetrievedChunk]) -> str:
     return "\n\n".join(parts)
 
 
-def answer_question(question: str, top_k: int = 4) -> str:
+def answer_question(question: str, top_k: int = 4) -> tuple[str, list[RetrievedChunk]]:
+    """Returns (answer_text, retrieved_chunks) - callers that just want the
+    text can ignore the second value; the API layer needs both, since it
+    reports sources as structured data alongside the free-text answer."""
     chunks = retrieve(question, top_k=top_k)
     context_block = build_context_block(chunks)
 
@@ -52,16 +55,16 @@ def answer_question(question: str, top_k: int = 4) -> str:
         },
     )
     response.raise_for_status()
-    return response.json()["message"]["content"]
+    return response.json()["message"]["content"], chunks
 
 
 if __name__ == "__main__":
     question = "How much time off do staff receive each year, and is remote work allowed?"
     print(f"Question: {question}\n")
 
-    chunks = retrieve(question)
+    answer, chunks = answer_question(question)
     print("Retrieved chunks:")
     for c in chunks:
         print(f"  [{Path(c.source).name}, {c.locator}] (distance={c.distance:.2f})")
 
-    print(f"\nAnswer:\n{answer_question(question)}")
+    print(f"\nAnswer:\n{answer}")
