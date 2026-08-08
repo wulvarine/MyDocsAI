@@ -41,7 +41,7 @@ A personal project to build a local RAG (Retrieval-Augmented Generation) system 
 This is a learning project, not just "get it working." Please build it accordingly:
 - **Build in stages, not all at once.** Each milestone above should be a working, testable piece before moving to the next.
 - **Explain the "why" before the "how"** at each stage — what problem the component solves, what alternatives existed, and the tradeoffs of the choice made (e.g., why Chroma over another vector store, why this chunk size).
-- **Let me write the conceptually important parts myself** (chunking logic, prompt design, retrieval logic) rather than fully autonomous-generating them. Boilerplate (FastAPI scaffolding, file-parsing plumbing) can be written for me to save time.
+- **I don't want to write code myself.** I want conceptual understanding of how each piece works, not hands-on coding practice. Claude writes all the code; the teaching happens through explanation (what's happening, why it's designed that way, what the alternatives were), not through me typing it. (Corrected 2026-08-08 — original draft of this doc said the opposite.)
 - **Keep a short dev log / README** documenting architecture decisions as we go — this becomes resume and interview material (e.g., being able to explain "why did you choose X over Y").
 - Pause between milestones to check in rather than building the whole thing end-to-end unprompted.
 
