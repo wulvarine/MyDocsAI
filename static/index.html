@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MyDocsAI</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 700px; margin: 40px auto; padding: 0 16px; color: #222; }
+  h1 { font-size: 1.4rem; margin-bottom: 4px; }
+  p.sub { color: #666; margin-top: 0; }
+  #question { width: 100%; padding: 10px; font-size: 1rem; box-sizing: border-box; }
+  button { padding: 8px 16px; font-size: 1rem; margin-top: 8px; cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #answer { margin-top: 20px; white-space: pre-wrap; line-height: 1.5; min-height: 1.5em; }
+  #sources { margin-top: 12px; font-size: 0.9rem; color: #555; padding-left: 20px; }
+  #sources li { margin-bottom: 4px; }
+  .row { display: flex; justify-content: space-between; align-items: center; margin-top: 30px; border-top: 1px solid #ddd; padding-top: 16px; }
+  #status { margin-top: 12px; font-size: 0.85rem; color: #777; }
+</style>
+</head>
+<body>
+  <h1>MyDocsAI</h1>
+  <p class="sub">Ask a question about your documents.</p>
+
+  <input id="question" type="text" placeholder="e.g. How much time off do staff receive each year?" autocomplete="off" />
+  <button id="askBtn">Ask</button>
+
+  <div id="answer"></div>
+  <ul id="sources"></ul>
+
+  <div class="row">
+    <span>Documents indexed from sample_docs/</span>
+    <button id="reindexBtn">Reindex documents</button>
+  </div>
+  <div id="status"></div>
+
+<script>
+  const questionInput = document.getElementById('question');
+  const askBtn = document.getElementById('askBtn');
+  const answerDiv = document.getElementById('answer');
+  const sourcesList = document.getElementById('sources');
+  const reindexBtn = document.getElementById('reindexBtn');
+  const statusDiv = document.getElementById('status');
+
+  async function askQuestion() {
+    const question = questionInput.value.trim();
+    if (!question) return;
+
+    askBtn.disabled = true;
+    answerDiv.textContent = 'Thinking...';
+    sourcesList.innerHTML = '';
+
+    try {
+      const response = await fetch('/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question }),
+      });
+      if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+      const data = await response.json();
+
+      answerDiv.textContent = data.answer;
+      for (const source of data.sources) {
+        const li = document.createElement('li');
+        li.textContent = source.locator ? `${source.source} — ${source.locator}` : source.source;
+        sourcesList.appendChild(li);
+      }
+    } catch (err) {
+      answerDiv.textContent = `Error: ${err.message}`;
+    } finally {
+      askBtn.disabled = false;
+    }
+  }
+
+  async function reindex() {
+    reindexBtn.disabled = true;
+    statusDiv.textContent = 'Reindexing...';
+    try {
+      const response = await fetch('/reindex', { method: 'POST' });
+      if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+      const data = await response.json();
+      statusDiv.textContent = `Reindexed — ${data.total_chunks} chunks in the index.`;
+    } catch (err) {
+      statusDiv.textContent = `Error: ${err.message}`;
+    } finally {
+      reindexBtn.disabled = false;
+    }
+  }
+
+  askBtn.addEventListener('click', askQuestion);
+  questionInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') askQuestion(); });
+  reindexBtn.addEventListener('click', reindex);
+</script>
+</body>
+</html>

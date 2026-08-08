@@ -88,3 +88,15 @@ Two new pieces:
 No auth / no multi-user handling - intentional, this is a localhost-only single-user tool.
 
 **Verified:** ran `uvicorn main:app`, hit all three endpoints with `curl`. `/health` -> `{"status":"ok"}`. `/query` with "How much time off do staff receive each year?" -> correct answer + correct structured sources. `/reindex` -> `{"status":"ok","total_chunks":13}`. Confirmed `/openapi.json` is served (auto-generated docs working).
+
+## 2026-08-08 — Milestone 6 complete: web frontend
+
+`static/index.html` - single file, no build step (vanilla HTML/JS, not React): a question input, Ask button, answer + sources display, and a Reindex button. `main.py` mounts it via `StaticFiles(directory=..., html=True)` at `/`, registered *after* the API routes so `/query`/`/reindex`/`/health` still take priority over the static-file catch-all.
+
+**Design decision - plain HTML/JS over React:** the UI is three interactive elements calling two endpoints - no client-side state complexity that would justify React's component model, and it avoids an entire Node/npm/bundler toolchain for a page this small. Would reconsider if the UI grows real multi-view state later.
+
+**Design decision - same-origin, not a separate frontend server:** serving the page from the same FastAPI app as the API means browser `fetch()` calls are same-origin, so no CORS configuration is needed at all. A separate frontend dev server on a different port would have required explicitly allowing cross-origin requests for no real benefit here.
+
+**Bug caught during verification:** `vectorstore.py` had `PERSIST_DIR = "chroma_db"` - a relative path, resolved against the *actual process working directory*, not the module's location. Running the server via `uvicorn ... --app-dir <path>` changes Python's import path but **not** the real cwd, so when launched from outside `MyDocsAI/`, Chroma silently created/read an empty store in the wrong location - the UI returned "I don't know based on the provided documents" even though the index was populated elsewhere. Same root cause as a mount path issue caught earlier in this same session (`StaticFiles(directory="static")` had the identical bug, fixed first). Both now use `Path(__file__).parent / "..."` - anchored to the file's own location, immune to whatever directory the process actually started in. Worth remembering as a general pattern: any relative filesystem path in code that might run from an unpredictable cwd (a service launched by a process manager, a script invoked from another directory) should be anchored to `__file__`, not left relative.
+
+**Verified in an actual browser** (Chrome via the Browser pane, `mydocsai` entry added to test_flutter's `.claude/launch.json` using `--app-dir` so Uvicorn can be launched from outside the project folder): typed a question, clicked Ask, got the correct answer with inline citation and a rendered sources list; clicked Reindex, got "Reindexed — 13 chunks in the index." Both flows work through the real UI, not just via curl.

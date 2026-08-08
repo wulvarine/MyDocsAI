@@ -11,9 +11,15 @@ that keeps one consistent embedding model across the whole project instead
 of two different ones.
 """
 
+from pathlib import Path
+
 import chromadb
 
-PERSIST_DIR = "chroma_db"
+# Anchored to this file's location, not the process's working directory -
+# a relative path here breaks the moment this module is imported by a
+# process launched from somewhere else (e.g. uvicorn --app-dir only
+# changes Python's import path, not the actual cwd).
+PERSIST_DIR = str(Path(__file__).parent / "chroma_db")
 COLLECTION_NAME = "documents"
 
 

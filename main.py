@@ -6,6 +6,13 @@ build_index.py, so anything that can send an HTTP request (a browser, curl,
 a future frontend) can use the pipeline instead of running Python scripts
 directly.
 
+Milestone 6: also serves static/index.html at "/" - the frontend and the
+API live on the same origin (same host+port), so browser fetch() calls
+from the page to /query and /reindex are same-origin and need no CORS
+configuration. The StaticFiles mount is registered last, after the
+explicit API routes - Starlette matches explicit routes first, so /query,
+/reindex, /health always take priority over the static-file catch-all.
+
 Route handlers use plain `def`, not `async def`. Ollama calls (via
 `requests`) are blocking; FastAPI runs sync route handlers in a thread
 pool automatically, so a blocking call inside one doesn't stall the
@@ -20,6 +27,7 @@ design, running on localhost only.
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from build_index import build_index
@@ -75,3 +83,7 @@ def query(request: QueryRequest):
 def reindex():
     total_chunks = build_index()
     return ReindexResponse(status="ok", total_chunks=total_chunks)
+
+
+STATIC_DIR = Path(__file__).parent / "static"
+app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
